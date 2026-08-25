@@ -4,7 +4,7 @@
 **Veda** (वेद = knowledge) makes your FreeLLM API actually usable.
 
 ### The Problem
-FreeLLM shows all models from your API keys and says you have 1.6B tokens or something. In reality half are dead — Google Flash, DeepSeek etc show `Payment Required` or `No longer available`. You only find out after trying.
+FreeLLM shows all models from your API keys and says you have 1.6B tokens or something. In reality half are dead — Google Flash, DeepSeek etc show `Payment Required` or `No longer available`. You literally can't tell which ones work without trying each one.
 
 Veda fixes that. It tests every model and keeps only the ones that really work.
 
@@ -37,6 +37,8 @@ Open `http://localhost:3000` in your browser. Done.
 
 ### Using the Dashboard
 Open `http://localhost:3000`
+
+![Veda Dashboard](./screenshot.png)
 
 * **Top cards** — how many models are working, how many requests, speed
 * **Model Pool** — list of working models. Green `ON` = ready, Red `COOLDOWN` = resting after an error (comes back automatically)
