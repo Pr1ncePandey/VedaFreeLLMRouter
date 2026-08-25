@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Veda — Only the models that work.</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{font-family:Inter,sans-serif}
+.mono{font-family:JetBrains Mono,monospace}
+.scroll{scrollbar-width:thin}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-thumb{background:#3f3f46;border-radius:999px}
+</style>
+</head>
+<body class="bg-[#0a0a0b] text-zinc-100 min-h-screen">
+<!-- header -->
+<nav class="sticky top-0 z-20 backdrop-blur bg-[#0a0a0b]/80 border-b border-zinc-800">
+  <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 grid place-items-center font-black text-white">वे</div>
+      <div>
+        <h1 class="font-extrabold leading-none">Veda <span class="text-zinc-500 font-normal">v2</span> <span class="hidden sm:inline text-amber-400 font-semibold text-xs ml-2">— Only the models that work.</span></h1>
+        <p class="text-xs text-zinc-500 mono" id="upstream">upstream ...</p>
+      </div>
+      <span id="healthDot" class="ml-3 w-2 h-2 rounded-full bg-zinc-600 animate-pulse"></span>
+      <span id="healthText" class="text-xs text-zinc-400">checking...</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <a href="/landing" class="px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 text-sm">About</a>
+      <button id="refreshBtn" class="px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 text-sm" title="Fetch ALL models from FreeLLM, probe each, keep only working - use after adding new API key">↻ Refresh models</button>
+      <a href="/docs" target="_blank" class="px-3 py-2 rounded-lg bg-white text-black text-sm font-semibold">API Docs</a>
+    </div>
+  </div>
+</nav>
+
+<div id="toast" class="fixed top-14 right-4 z-30 hidden max-w-md bg-zinc-900 border border-zinc-700 rounded-xl p-4 shadow-xl text-sm"></div>
+<main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+  <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-xs text-amber-200">
+    <b class="text-amber-400">Why refresh?</b> FreeLLM shows all models from your 4 API keys (e.g. 1.6B tokens) but most Google Flash/DeepSeek etc are dead — <span class="text-white">Veda probes each model live and keeps only working ones.</span> Add a new API key in FreeLLM → hit <b>↻ Refresh models</b> → new working models are auto-added to <code class="bg-black/30 px-1 rounded">preferred_models.json</code>.
+  </div>
+  <!-- stats -->
+  <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
+      <div class="text-xs text-zinc-500">Pool</div>
+      <div class="text-2xl font-black mono" id="poolSize">—</div>
+      <div class="text-xs text-zinc-500">models • <span id="hostLabel"></span></div>
+    </div>
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
+      <div class="text-xs text-zinc-500">Requests</div>
+      <div class="text-2xl font-black mono" id="totalReq">—</div>
+      <div class="text-xs text-emerald-400" id="failoverLabel"></div>
+    </div>
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
+      <div class="text-xs text-zinc-500">Avg latency</div>
+      <div class="text-2xl font-black mono" id="avgLat">—</div>
+      <div class="text-xs text-zinc-500">p50 <span id="p50">—</span> ms</div>
+    </div>
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
+      <div class="text-xs text-zinc-500">Uptime</div>
+      <div class="text-2xl font-black mono" id="uptime">—</div>
+      <div class="text-xs text-zinc-500">orjson <span id="orjson">—</span> • <span id="baseUrl" class="mono"></span></div>
+    </div>
+    <div class="bg-gradient-to-br from-orange-500 to-amber-500 rounded-2xl p-4 text-black">
+      <div class="text-xs opacity-70">Cline Base URL</div>
+      <div class="mono text-sm font-bold break-all" id="clineUrl">http://localhost:3000/v1</div>
+      <button onclick="navigator.clipboard.writeText(document.getElementById('clineUrl').innerText)" class="mt-2 text-xs bg-black text-white px-2 py-1 rounded">copy</button>
+    </div>
+  </div>
+
+  <div class="grid lg:grid-cols-3 gap-6">
+    <!-- models -->
+    <div class="lg:col-span-2 bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
+      <div class="p-4 flex items-center justify-between border-b border-zinc-800">
+        <h2 class="font-bold">Model Pool <span id="modelCount" class="text-zinc-500 font-normal"></span></h2>
+        <input id="search" placeholder="filter..." class="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-sm w-48 outline-none"/>
+      </div>
+      <div class="max-h-[520px] overflow-auto scroll">
+        <table class="w-full text-sm">
+          <thead class="sticky top-0 bg-zinc-900 text-zinc-500 text-xs">
+            <tr><th class="text-left p-3">Model</th><th>Status</th><th>Latency</th><th>Fails</th><th>Cooldown</th></tr>
+          </thead>
+          <tbody id="modelsBody" class="mono text-xs"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- live log + test -->
+    <div class="space-y-6">
+      <div class="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
+        <div class="p-4 border-b border-zinc-800 flex items-center justify-between">
+          <h2 class="font-bold">Live log</h2>
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        </div>
+        <div id="logBox" class="h-[260px] overflow-auto scroll p-3 mono text-[11px] space-y-1 bg-zinc-950"></div>
+      </div>
+
+      <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
+        <h2 class="font-bold">Quick test</h2>
+        <p class="text-xs text-zinc-500">Sends <code class="bg-zinc-800 px-1 rounded">POST /v1/chat/completions</code> through router. Check log for model used.</p>
+        <textarea id="testPrompt" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm h-20">hi, 1-sentence reply</textarea>
+        <div class="flex gap-2">
+          <input id="testModel" placeholder="model (empty = auto)" class="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm mono"/>
+          <button id="testBtn" class="px-4 py-2 bg-white text-black rounded-lg font-bold text-sm">Send</button>
+        </div>
+        <pre id="testOut" class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-xs mono overflow-auto max-h-40 whitespace-pre-wrap">—</pre>
+      </div>
+
+      <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
+        <h2 class="font-bold mb-2">Chart — latency (last 200)</h2>
+        <canvas id="latChart" height="120"></canvas>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+let allModels = [];
+let latData = [];
+
+async function fetchStats(){
+  const r = await fetch('/api/stats'); const j = await r.json();
+  $('#poolSize').textContent = j.pool_size;
+  $('#totalReq').textContent = j.total_requests;
+  $('#failoverLabel').textContent = j.total_failovers ? j.total_failovers + ' failovers' : 'no failover';
+  $('#avgLat').textContent = j.avg_latency_ms ? j.avg_latency_ms + ' ms' : '—';
+  $('#p50').textContent = j.p50_latency_ms || '—';
+  $('#uptime').textContent = Math.floor(j.uptime_sec/60)+'m ' + (j.uptime_sec%60)+'s';
+  $('#orjson').textContent = j.orjson ? 'on' : 'off';
+  $('#hostLabel').textContent = j.host;
+  $('#upstream').textContent = j.upstream || '';
+  $('#clineUrl').textContent = location.origin + '/v1';
+  $('#baseUrl').textContent = j.upstream || '';
+}
+
+async function fetchModels(){
+  const r = await fetch('/api/models'); const j = await r.json();
+  allModels = j.models || [];
+  $('#modelCount').textContent = `(${j.total})`;
+  renderModels();
+}
+function renderModels(){
+  const q = ($('#search').value||'').toLowerCase();
+  const body = $('#modelsBody'); body.innerHTML='';
+  allModels.filter(m=>!q || m.id.toLowerCase().includes(q)).forEach(m=>{
+    const tr=document.createElement('tr');
+    tr.className='border-b border-zinc-800 hover:bg-zinc-800/50';
+    tr.innerHTML=`<td class="p-3">${m.id}</td>
+      <td class="text-center">${m.enabled?'<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px]">ON</span>':'<span class="px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 text-[10px]">COOLDOWN</span>'}</td>
+      <td class="text-center">${m.latency_ms?m.latency_ms+'ms':'—'}</td>
+      <td class="text-center">${m.fails}</td>
+      <td class="text-center">${m.cooldown_remaining?m.cooldown_remaining+'s':'—'}</td>`;
+    body.appendChild(tr);
+  });
+}
+async function checkHealth(){
+  try{ const r=await fetch('/health'); const j=await r.json();
+    const ok=j.status==='ok';
+    $('#healthDot').className='ml-3 w-2 h-2 rounded-full '+(ok?'bg-emerald-500':'bg-amber-500');
+    $('#healthText').textContent=j.status + ' • ' + j.pool_size + ' models';
+  }catch(e){ $('#healthText').textContent='offline' }
+}
+
+// SSE logs
+function connectSSE(){
+  const es=new EventSource('/api/logs/stream');
+  es.onmessage=e=>{
+    try{ const o=JSON.parse(e.data); addLog(o); }catch{}
+  };
+  es.onerror=()=>{ setTimeout(connectSSE,3000); es.close(); };
+}
+function addLog(e){
+  const box=$('#logBox');
+  const d=document.createElement('div');
+  const t=new Date(e.ts*1000).toLocaleTimeString();
+  const c=e.level==='error'?'text-red-400':e.level==='warn'?'text-amber-400':'text-zinc-300';
+  d.className=c; d.textContent=`${t}  ${e.msg}`;
+  box.appendChild(d); box.scrollTop=box.scrollHeight;
+  while(box.children.length>120) box.removeChild(box.firstChild);
+}
+
+function showToast(html){ const t=$('#toast'); t.innerHTML=html; t.classList.remove('hidden'); setTimeout(()=>t.classList.add('hidden'),8000); }
+$('#refreshBtn').onclick=async()=>{
+  const btn=$('#refreshBtn'); const old=btn.textContent; btn.textContent='… probing 1.6B illusion → filtering'; btn.disabled=true;
+  try{
+    const r=await fetch('/api/models/refresh',{method:'POST'});
+    const j=await r.json();
+    btn.textContent=old; btn.disabled=false;
+    if(j.ok) {
+      await fetchModels(); await fetchStats();
+      addLog({ts:Date.now()/1000,level:'info',msg:`Refresh: ${j.discovered} discovered → ${j.working} working (${j.filtered} filtered dead)`});
+      showToast(`<div class="font-bold text-emerald-400">Refresh done ✓</div>
+        <div class="mono text-xs mt-1">Discovered: <b>${j.discovered}</b> • Working: <b>${j.working}</b> • Filtered dead: <b>${j.filtered}</b></div>
+        ${j.added.length?`<div class="text-emerald-400 mono text-xs">+ Added: ${j.added.join(', ')}</div>`:''}
+        ${j.removed.length?`<div class="text-red-400 mono text-xs">- Removed dead: ${j.removed.join(', ')}</div>`:''}
+        <div class="text-zinc-500 text-[11px] mt-1">Saved to preferred_models.json • only working models routed</div>`);
+    } else { showToast(`<div class="text-red-400 font-bold">Refresh failed</div><div class="mono text-xs">${j.error||'unknown'}</div>`); }
+  }catch(e){ btn.textContent=old; btn.disabled=false; showToast(`<div class="text-red-400">${String(e)}</div>`); }
+};
+$('#search').oninput=renderModels;
+
+$('#testBtn').onclick=async()=>{
+  const prompt=$('#testPrompt').value;
+  const model=$('#testModel').value.trim();
+  $('#testOut').textContent='… streaming …';
+  const body={model: model||'auto', messages:[{role:'user',content:prompt}], max_tokens:80, stream:false};
+  const t0=performance.now();
+  try{
+    const r=await fetch('/v1/chat/completions',{method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    const hdr=r.headers.get('x-veda-model')||r.headers.get('X-Veda-Model')||'';
+    const txt=await r.text();
+    const ms=Math.round(performance.now()-t0);
+    let pretty=txt;
+    try{ pretty=JSON.stringify(JSON.parse(txt),null,2).slice(0,3000)}catch{}
+    $('#testOut').textContent=`[${r.status} ${ms}ms via ${hdr}]\n`+pretty;
+    latData.push(ms); if(latData.length>40) latData.shift(); updateChart();
+  }catch(e){ $('#testOut').textContent=String(e)}
+}
+
+// chart
+let chart;
+function updateChart(){
+  if(!chart){ const ctx=$('#latChart'); chart=new Chart(ctx,{type:'line',data:{labels:latData.map((_,i)=>i),datasets:[{data:latData,borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,0.2)',tension:0.3,fill:true,pointRadius:0}]},options:{plugins:{legend:{display:false}},scales:{x:{display:false},y:{grid:{color:'#27272a'},ticks:{color:'#71717a'}}}}}); }
+  else { chart.data.labels=latData.map((_,i)=>i); chart.data.datasets[0].data=latData; chart.update(); }
+}
+
+setInterval(fetchStats,2000);
+setInterval(fetchModels,3000);
+setInterval(checkHealth,3000);
+fetchStats(); fetchModels(); checkHealth(); connectSSE();
+</script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Veda — Only the models that work.</title>
+<meta name="description" content="Veda is a local FreeLLM Router that tests every model and keeps only the working ones. Fix the 1.6B token illusion in one click."/>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>*{font-family:Inter,sans-serif} .mono{font-family:JetBrains Mono,monospace}</style>
+</head>
+<body class="bg-[#070708] text-zinc-100 antialiased selection:bg-orange-500/30">
+<!-- nav -->
+<nav class="sticky top-0 z-20 border-b border-zinc-800/60 bg-[#070708]/80 backdrop-blur">
+  <div class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 grid place-items-center font-black">वे</div>
+      <span class="font-extrabold">Veda</span><span class="text-zinc-500 text-sm hidden sm:inline">— Only the models that work.</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <a href="/" class="hidden sm:inline text-xs text-zinc-400 hover:text-white">Dashboard →</a>
+      <a href="http://localhost:3000" target="_blank" class="hidden sm:inline text-xs text-zinc-400 hover:text-white">Live demo →</a>
+      <a id="ghLink" href="https://github.com/yourname/VedaFreeLLMRouter" target="_blank" class="px-4 py-2 rounded-full bg-white text-black text-sm font-bold hover:bg-zinc-200">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<!-- hero -->
+<header class="max-w-6xl mx-auto px-4 pt-12 pb-8">
+  <div class="inline-flex items-center gap-2 text-[11px] tracking-widest uppercase bg-amber-500/10 border border-amber-500/20 text-amber-300 px-3 py-1 rounded-full">FreeLLM Router v2 • localhost • &lt;10ms</div>
+  <h1 class="mt-4 text-4xl sm:text-6xl font-black leading-[0.9]">Only the<br><span class="bg-gradient-to-r from-orange-500 to-amber-500 bg-clip-text text-transparent">models that work.</span></h1>
+  <p class="mt-4 max-w-2xl text-zinc-400 text-lg leading-relaxed">FreeLLM shows 1.6B tokens from your 4 API keys. Half are dead — Google Flash, DeepSeek, etc return <span class="text-white">Payment Required</span> or <span class="text-white">No longer available</span>. <b class="text-white">Veda tests every model live and keeps only the working ones.</b> Fair routing, instant failover, localhost dashboard.</p>
+  <div class="mt-6 flex flex-wrap gap-3">
+    <a href="#how" class="px-6 py-3 rounded-full bg-white text-black font-bold">See how it works</a>
+    <a href="https://github.com/yourname/VedaFreeLLMRouter" target="_blank" class="px-6 py-3 rounded-full bg-zinc-900 border border-zinc-800 font-semibold">GitHub →</a>
+    <span class="px-3 py-3 text-xs text-zinc-500 mono">pip install -r requirements.txt → python veda.py → http://localhost:3000</span>
+  </div>
+  <!-- hero cards -->
+  <div class="mt-8 grid grid-cols-3 gap-3 max-w-2xl">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 text-center"><div class="text-2xl font-black mono">1.6B → 30</div><div class="text-[11px] text-zinc-500">illusion → real</div></div>
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 text-center"><div class="text-2xl font-black mono">&lt;10ms</div><div class="text-[11px] text-zinc-500">routing overhead</div></div>
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 text-center"><div class="text-2xl font-black mono">3× retry</div><div class="text-[11px] text-zinc-500">auto failover</div></div>
+  </div>
+</header>
+
+<!-- problem / solution -->
+<section class="max-w-6xl mx-auto px-4 grid lg:grid-cols-2 gap-4">
+  <div class="bg-red-950/30 border border-red-900/50 rounded-2xl p-6">
+    <div class="text-xs tracking-widest uppercase text-red-400">Without Veda</div>
+    <h3 class="mt-2 font-bold text-lg">The 1.6B illusion</h3>
+    <ul class="mt-3 space-y-2 text-sm text-zinc-300">
+      <li>• FreeLLM lists <b>all</b> models from your 4 API keys — 111 models, 1.6B tokens</li>
+      <li>• Google Flash / Flash Lite → <code class="bg-black/40 px-1 rounded mono text-xs">No longer available</code></li>
+      <li>• DeepSeek / HF → <code class="bg-black/40 px-1 rounded mono text-xs">Payment Required 402</code></li>
+      <li>• You only find out <b>after</b> Cline fails mid-task</li>
+      <li>• Good models get exhausted first, dead ones remain</li>
+    </ul>
+    <div class="mt-4 mono text-xs bg-black/50 border border-red-900/30 rounded-xl p-3 text-red-300">[429] RETRYABLE gemma-4-26b 429<br>[502] nemotron-3-super 502<br>→ wasted time & tokens</div>
+  </div>
+  <div class="bg-emerald-950/20 border border-emerald-900/50 rounded-2xl p-6">
+    <div class="text-xs tracking-widest uppercase text-emerald-400">With Veda</div>
+    <h3 class="mt-2 font-bold text-lg">Only working, fairly routed</h3>
+    <ul class="mt-3 space-y-2 text-sm text-zinc-300">
+      <li>• Probes each model <code class="bg-black/40 px-1 rounded mono text-xs">POST /v1/chat/completions {max_tokens:1}</code></li>
+      <li>• Keeps <b>only 200 OK</b>, drops 402/404 + <code class="mono text-xs">payment/no longer</code> bodies</li>
+      <li>• Saves to <code class="bg-black/40 px-1 rounded mono text-xs">preferred_models.json</code> — 30 working</li>
+      <li>• Round-robin → every model used equally</li>
+      <li>• If one fails → next in <b>&lt;150ms</b>, 60s auto-recovery</li>
+    </ul>
+    <div class="mt-4 mono text-xs bg-black/50 border border-emerald-900/30 rounded-xl p-3 text-emerald-300">[info] Cache cleaned: 30 working (81 filtered dead)<br>[info] auto → mistral-large-3 200 804ms</div>
+  </div>
+</section>
+
+<!-- how it works -->
+<section id="how" class="max-w-6xl mx-auto px-4 pt-12">
+  <h2 class="text-2xl font-black">How it works — 3 steps</h2>
+  <div class="mt-6 grid sm:grid-cols-3 gap-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+      <div class="w-8 h-8 rounded-full bg-orange-500 grid place-items-center font-black text-sm">1</div>
+      <h3 class="mt-3 font-bold">Connect FreeLLM</h3>
+      <p class="text-sm text-zinc-400 mt-1">Add your keys in FreeLLM app, put <code class="mono text-xs bg-zinc-800 px-1 rounded">FREELLM_API_KEY</code> in Veda’s <code class="mono text-xs bg-zinc-800 px-1 rounded">.env</code></p>
+      <div class="mt-3 mono text-[11px] bg-zinc-950 border border-zinc-800 rounded-lg p-2">FREELLM_API_BASE=https://api.freellm.ai<br>FREELLM_API_KEY=***</div>
+    </div>
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+      <div class="w-8 h-8 rounded-full bg-orange-500 grid place-items-center font-black text-sm">2</div>
+      <h3 class="mt-3 font-bold">Veda probes</h3>
+      <p class="text-sm text-zinc-400 mt-1">On first run tests all 111, keeps only working. Add a new key → hit <b>↻ Refresh models</b></p>
+      <div class="mt-3 flex gap-2 text-[11px] mono"><span class="bg-zinc-950 border border-zinc-800 rounded-full px-2 py-1">Discovered 111</span><span class="bg-emerald-500 text-black rounded-full px-2 py-1">Working 30</span><span class="bg-red-500/20 text-red-300 rounded-full px-2 py-1">Filtered 81</span></div>
+    </div>
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+      <div class="w-8 h-8 rounded-full bg-orange-500 grid place-items-center font-black text-sm">3</div>
+      <h3 class="mt-3 font-bold">Use via Cline</h3>
+      <p class="text-sm text-zinc-400 mt-1">Cline Base URL <code class="mono text-xs bg-zinc-800 px-1 rounded">http://localhost:3000/v1</code> — Veda rotates fairly</p>
+      <div class="mt-3 mono text-[11px] bg-zinc-950 border border-zinc-800 rounded-lg p-2">X-Veda-Model: mistral-large-3<br>latency: 342ms</div>
+    </div>
+  </div>
+</section>
+
+<!-- dashboard preview -->
+<section class="max-w-6xl mx-auto px-4 pt-12">
+  <div class="flex items-end justify-between">
+    <h2 class="text-2xl font-black">Live dashboard <span class="text-zinc-500 font-normal text-sm">http://localhost:3000</span></h2>
+    <div class="flex gap-2"><a href="/" class="text-sm text-white bg-zinc-800 px-3 py-1 rounded-full">Open Dashboard →</a><a href="http://localhost:3000" target="_blank" class="text-sm text-amber-400 hover:text-amber-300">localhost →</a></div>
+  </div>
+  <div class="mt-4 bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
+    <div class="h-8 bg-zinc-800/50 border-b border-zinc-800 flex items-center gap-2 px-4"><span class="w-3 h-3 rounded-full bg-red-500"></span><span class="w-3 h-3 rounded-full bg-yellow-500"></span><span class="w-3 h-3 rounded-full bg-green-500"></span><span class="ml-4 text-xs mono text-zinc-500">Veda v2 — Only the models that work.</span></div>
+    <div class="p-4 grid grid-cols-5 gap-2 text-center">
+      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3"><div class="text-xs text-zinc-500">Pool</div><div class="font-black mono text-lg">30</div></div>
+      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3"><div class="text-xs text-zinc-500">Requests</div><div class="font-black mono text-lg">127</div></div>
+      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3"><div class="text-xs text-zinc-500">Avg</div><div class="font-black mono text-lg">612ms</div></div>
+      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3"><div class="text-xs text-zinc-500">Failovers</div><div class="font-black mono text-lg text-emerald-400">12</div></div>
+      <div class="bg-amber-500 rounded-xl p-3 text-black"><div class="text-xs opacity-70">Cline URL</div><div class="mono text-[10px] font-bold">localhost:3000/v1</div></div>
+    </div>
+    <div class="px-4 pb-4 grid lg:grid-cols-3 gap-4 text-xs mono">
+      <div class="lg:col-span-2 bg-zinc-950 border border-zinc-800 rounded-xl p-3"><div class="font-bold mb-2">Model Pool (30)</div><div class="space-y-1 text-[11px]"><div class="flex justify-between"><span>mistral-large-3</span><span class="bg-emerald-500/20 text-emerald-400 px-2 rounded-full">ON</span></div><div class="flex justify-between"><span>gemma-4-26b-a4b</span><span class="bg-red-500/20 text-red-400 px-2 rounded-full">COOLDOWN 12s</span></div><div class="flex justify-between"><span>deepseek-chat</span><span class="text-zinc-500">filtered — payment required</span></div></div></div>
+      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3"><div class="font-bold mb-2">Live log</div><div class="space-y-1 text-[11px] text-zinc-400">10:42 auto → mistral-large-3 200 804ms<br><span class="text-amber-400">10:42 RETRYABLE gemma 429 → magistral-small 200</span><br>10:43 Cache cleaned: 30 working</div></div>
+    </div>
+  </div>
+  <p class="mt-2 text-xs text-zinc-500">Preview — actual dashboard streams at <code class="bg-zinc-800 px-1 rounded">/api/logs/stream</code> with SSE, chart, quick tester.</p>
+</section>
+
+<!-- features -->
+<section class="max-w-6xl mx-auto px-4 pt-12 grid sm:grid-cols-3 gap-4">
+  <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5"><h3 class="font-bold">⚡ &lt;10ms overhead</h3><p class="text-sm text-zinc-400 mt-1">orjson + bytes patch + uvloop + aiter_bytes zero-copy.</p></div>
+  <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5"><h3 class="font-bold">🔄 Refresh in 1 click</h3><p class="text-sm text-zinc-400 mt-1">Add key in FreeLLM → Refresh → new working added to JSON.</p></div>
+  <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5"><h3 class="font-bold">🛡️ 3× failover</h3><p class="text-sm text-zinc-400 mt-1">429/5xx → next model in 150ms, fatal 402 → 600s cooldown.</p></div>
+</section>
+
+<!-- cta -->
+<section class="max-w-6xl mx-auto px-4 py-12 text-center">
+  <h2 class="text-3xl font-black">FreeLLM shows everything.<br>Veda shows what works.</h2>
+  <div class="mt-6 flex justify-center gap-3">
+    <a href="https://github.com/yourname/VedaFreeLLMRouter" target="_blank" class="px-8 py-3 rounded-full bg-white text-black font-bold">GitHub — Star & Use</a>
+    <a href="/" class="px-8 py-3 rounded-full bg-zinc-900 border border-zinc-800 font-semibold">Open Dashboard</a>
+  </div>
+  <p class="mt-3 text-xs text-zinc-500 mono">localhost only • keys never leave your machine • MIT</p>
+</section>
+
+<footer class="border-t border-zinc-800 py-6 text-center text-xs text-zinc-500">Built with FastAPI • httpx • orjson • Tailwind • Veda means knowledge (वेद)</footer>
+<script>
+// allow user to set github url via ?gh=
+const p=new URLSearchParams(location.search).get('gh'); if(p){ document.querySelectorAll('a[href*="github.com/yourname"]').forEach(a=>a.href=p); }
+</script>
+</body>
+</html>
