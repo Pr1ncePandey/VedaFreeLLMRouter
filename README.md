@@ -4,7 +4,7 @@
 **Veda** (वेद = knowledge) makes your FreeLLM API actually usable.
 
 ### The Problem
-FreeLLM shows all models from your API keys and says you have 1.6B tokens. In reality half are dead — Google Flash, DeepSeek etc show `Payment Required` or `No longer available`. You only find out after trying.
+FreeLLM shows all models from your API keys and says you have 1.6B tokens or something. In reality half are dead — Google Flash, DeepSeek etc show `Payment Required` or `No longer available`. You only find out after trying.
 
 Veda fixes that. It tests every model and keeps only the ones that really work.
 
@@ -44,7 +44,7 @@ Open `http://localhost:3000`
 * **Quick test** — type a message, click Send to test instantly
 * **Refresh models** — top-right button. Use it after you add a new API key in FreeLLM. It fetches all models again, tests them, and updates the list.
 
-### Use with Cline (VS Code)
+### Use with Cline or any other extension (VS Code)
 1. Start Veda (`python veda.py`)
 2. In VS Code, open Cline settings
 3. Set **Base URL** to `http://localhost:3000/v1`
